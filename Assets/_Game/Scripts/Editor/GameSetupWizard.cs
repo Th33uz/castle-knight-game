@@ -1,5 +1,8 @@
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 /// <summary>
@@ -15,7 +18,7 @@ public static class GameSetupWizard
     private static readonly string[] PastasGeradas =
     {
         "Assets/_Game/Scenes",
-        "Assets/_Game/Prefabs",
+        "Assets/_Game/Resources/Prefabs",   // em Resources: o Photon instancia pelo nome (modo online)
         "Assets/_Game/Animations",
         "Assets/_Game/Tiles",
     };
@@ -91,10 +94,100 @@ public static class GameSetupWizard
             if (AssetDatabase.IsValidFolder(pasta))
                 AssetDatabase.DeleteAsset(pasta);
 
-            AssetDatabase.CreateFolder("Assets/_Game", Path.GetFileName(pasta));
+            CriarPasta(pasta);
         }
 
+        // A pasta antiga dos prefabs (antes de irem para Resources) nao pode
+        // ficar: os prefabs velhos teriam o mesmo nome e confundiriam o Photon.
+        if (AssetDatabase.IsValidFolder("Assets/_Game/Prefabs"))
+            AssetDatabase.DeleteAsset("Assets/_Game/Prefabs");
+
         AssetDatabase.Refresh();
+    }
+
+    /// <summary>Cria a pasta e, se faltar, as de cima (Assets/_Game/Resources/Prefabs).</summary>
+    public static void CriarPasta(string caminho)
+    {
+        if (AssetDatabase.IsValidFolder(caminho))
+            return;
+
+        string pai = Path.GetDirectoryName(caminho).Replace('\\', '/');
+        CriarPasta(pai);
+        AssetDatabase.CreateFolder(pai, Path.GetFileName(caminho));
+    }
+
+    // ----------------- Build para navegador -----------------
+
+    /// <summary>Fica fora de Assets (a pasta Builds/ ja esta no .gitignore).</summary>
+    private const string PastaDoBuildWeb = "Builds/WebGL";
+    private const string ZipParaUpload = "Builds/itch/castle-knight-webgl.zip";
+
+    [MenuItem("Jogo/Build para navegador (WebGL)", priority = 20)]
+    public static void GerarBuildWebGL()
+    {
+        if (GerarBuildWeb())
+            EditorUtility.RevealInFinder(PastaDoBuildWeb + "/index.html");
+    }
+
+    /// <summary>
+    /// Linha de comando, com o Editor fechado:
+    /// Unity -batchmode -quit -buildTarget WebGL -executeMethod GameSetupWizard.BuildWebGLBatch
+    /// </summary>
+    public static void BuildWebGLBatch()
+    {
+        EditorApplication.Exit(GerarBuildWeb() ? 0 : 1);
+    }
+
+    private static bool GerarBuildWeb()
+    {
+        // Gzip com "decompression fallback": o proprio jogo descompacta os
+        // arquivos, entao roda em qualquer hospedagem (itch.io, GitHub Pages,
+        // Netlify...) sem mexer na configuracao do servidor. O Brotli comprime
+        // mais, mas so funciona se o servidor mandar os cabecalhos certos.
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+        PlayerSettings.WebGL.decompressionFallback = true;
+        PlayerSettings.WebGL.dataCaching = true;   // segunda visita abre sem baixar tudo de novo
+        PlayerSettings.defaultWebScreenWidth = 1280;
+        PlayerSettings.defaultWebScreenHeight = 720;
+
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL, BuildTarget.WebGL);
+
+        string[] cenas = EditorBuildSettings.scenes.Where(c => c.enabled).Select(c => c.path).ToArray();
+        if (cenas.Length == 0)
+        {
+            Debug.LogError("[Build] Nenhuma cena no Build Settings. Rode Jogo > Reconstruir tudo antes.");
+            return false;
+        }
+
+        BuildReport relatorio = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = cenas,
+            locationPathName = PastaDoBuildWeb,
+            target = BuildTarget.WebGL,
+            options = BuildOptions.None,
+        });
+
+        bool ok = relatorio.summary.result == BuildResult.Succeeded;
+        long megas = (long)(relatorio.summary.totalSize / (1024 * 1024));
+
+        if (!ok)
+        {
+            Debug.LogError("[Build] WebGL falhou: " + relatorio.summary.result + " (" + relatorio.summary.totalErrors + " erros).");
+            return false;
+        }
+
+        // O itch.io (e a maioria dos hosts) recebe um zip com o index.html na
+        // RAIZ - nao dentro de uma pasta. Gerado aqui para o upload ser direto.
+        Directory.CreateDirectory(Path.GetDirectoryName(ZipParaUpload));
+        if (File.Exists(ZipParaUpload))
+            File.Delete(ZipParaUpload);
+        ZipFile.CreateFromDirectory(PastaDoBuildWeb, ZipParaUpload, System.IO.Compression.CompressionLevel.Optimal, includeBaseDirectory: false);
+
+        long megasDoZip = new FileInfo(ZipParaUpload).Length / (1024 * 1024);
+        Debug.Log("[Build] WebGL pronto em " + PastaDoBuildWeb + " (" + megas + " MB, " + cenas.Length + " cenas). " +
+                  "Zip para upload: " + ZipParaUpload + " (" + megasDoZip + " MB).");
+        return true;
     }
 
     // ----------------- Etapas separadas -----------------

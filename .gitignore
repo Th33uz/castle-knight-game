@@ -46,4 +46,8 @@ crashlytics-build.properties
 
 # Log da reconstrucao em batch e solucao gerada pelo editor
 build.log
+build_webgl.log
+
+# Configuracao local do Claude Code (servidor de teste do build WebGL)
+/.claude/
 *.slnx

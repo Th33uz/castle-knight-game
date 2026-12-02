@@ -16,6 +16,9 @@ using UnityEngine.Video;
 public class CutsceneIntro : MonoBehaviour
 {
     [SerializeField] private VideoPlayer player;
+    [Tooltip("Nome do .mp4 em Assets/StreamingAssets/Video. O video vai por URL, e nao como " +
+             "VideoClip, porque no navegador (WebGL) o Unity so toca video por URL.")]
+    [SerializeField] private string arquivoDoVideo = "";
     [Tooltip("Deixe vazio para usar a primeira fase definida no GameManager.")]
     [SerializeField] private string cenaSeguinte = "";
 
@@ -53,6 +56,14 @@ public class CutsceneIntro : MonoBehaviour
         // continuaria tocando por cima do audio do video.
         if (AudioManager.Instance != null)
             AudioManager.Instance.PararMusica();
+
+        // O caminho de StreamingAssets muda por plataforma (pasta no Windows,
+        // endereco http no navegador), entao a URL so e montada em tempo de jogo.
+        if (!string.IsNullOrEmpty(arquivoDoVideo))
+        {
+            player.source = VideoSource.Url;
+            player.url = Application.streamingAssetsPath + "/Video/" + arquivoDoVideo;
+        }
 
         player.loopPointReached += AoTerminar;
         player.errorReceived += AoFalhar;

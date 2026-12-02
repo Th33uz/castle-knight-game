@@ -57,9 +57,9 @@ public static class SceneBuilder
                 AssetDatabase.DeleteAsset(CaminhoDa(nome));
 
             if (nome == "Cutscene")
-                MontarCutscene(nome, "Assets/_Game/Video/cutscene.mp4", voltarAoMenu: false);
+                MontarCutscene(nome, "cutscene.mp4", voltarAoMenu: false);
             else if (nome == "CutsceneFinal")
-                MontarCutscene(nome, "Assets/_Game/Video/cutscene_final.mp4", voltarAoMenu: true);
+                MontarCutscene(nome, "cutscene_final.mp4", voltarAoMenu: true);
             else if (nome == "MainMenu")
                 MontarMenu(nome);
             else
@@ -90,7 +90,11 @@ public static class SceneBuilder
     // (Fase4 -> video -> menu). Mesma cena, so muda o video e o destino.
     // =====================================================================
 
-    private static void MontarCutscene(string nome, string caminhoDoVideo, bool voltarAoMenu)
+    /// <summary>Onde ficam os videos: copiados como estao para o build, servidos por URL.</summary>
+    private const string PastaDosVideos = "Assets/StreamingAssets/Video";
+
+    /// <param name="arquivoDoVideo">Nome do .mp4 dentro de <see cref="PastaDosVideos"/>.</param>
+    private static void MontarCutscene(string nome, string arquivoDoVideo, bool voltarAoMenu)
     {
         Scene cena = AbrirCopiaDaBase(nome);
 
@@ -114,17 +118,18 @@ public static class SceneBuilder
         cam.backgroundColor = Color.black;
         cam.clearFlags = CameraClearFlags.SolidColor;
 
-        VideoClip clipe = AssetDatabase.LoadAssetAtPath<VideoClip>(caminhoDoVideo);
-        if (clipe == null)
-            Debug.LogWarning("[Setup] Video da cutscene nao encontrado em " + caminhoDoVideo);
+        // Por URL, e nao como VideoClip: no navegador (WebGL) o Unity nao toca
+        // VideoClip, so arquivo servido junto da pagina. A URL e montada pelo
+        // CutsceneIntro em tempo de jogo, porque o caminho muda por plataforma.
+        if (!File.Exists(PastaDosVideos + "/" + arquivoDoVideo))
+            Debug.LogWarning("[Setup] Video da cutscene nao encontrado em " + PastaDosVideos + "/" + arquivoDoVideo);
 
         // O video e desenhado no plano proximo da camera: sem RenderTexture, sem Canvas.
         VideoPlayer player = cam.gameObject.AddComponent<VideoPlayer>();
         player.playOnAwake = false;
         player.renderMode = VideoRenderMode.CameraNearPlane;
         player.targetCamera = cam;
-        player.source = VideoSource.VideoClip;
-        player.clip = clipe;
+        player.source = VideoSource.Url;
         player.aspectRatio = VideoAspectRatio.FitInside;   // mantem a proporcao, com barras
         player.audioOutputMode = VideoAudioOutputMode.Direct;
         player.waitForFirstFrame = true;
@@ -143,6 +148,7 @@ public static class SceneBuilder
 
         SerializedObject so = new SerializedObject(intro);
         so.FindProperty("player").objectReferenceValue = player;
+        so.FindProperty("arquivoDoVideo").stringValue = arquivoDoVideo;
         // Vazio: usa a primeira fase definida no GameManager (Tutorial).
         so.FindProperty("cenaSeguinte").stringValue = "";
         // Final: encerra a partida e volta ao menu em vez de seguir para uma fase.
@@ -215,10 +221,40 @@ public static class SceneBuilder
         CriarLevelManager(ponto.transform, jogador);
         CriarMusica(nivel.musica);
         UIBuilder.CriarHUD(nivel);
+        NumerarObjetosDeRede();
 
         EditorSceneManager.MarkSceneDirty(cena);
         EditorSceneManager.SaveScene(cena);
         Debug.Log("[Setup] Cena " + nivel.cena + " criada (" + nivel.largura + " tiles).");
+    }
+
+    /// <summary>
+    /// Photon PUN 2: cada PhotonView colocado na cena (inimigos, chefe,
+    /// plataformas) precisa de um numero fixo e unico, igual nas duas maquinas,
+    /// para os RPCs e a posicao chegarem no objeto certo. O Editor do PUN faz
+    /// isso ao mexer na hierarquia; como a cena e montada por codigo, numeramos
+    /// aqui, na ordem em que foram criados. Sem o PUN, nao faz nada.
+    /// </summary>
+    private static void NumerarObjetosDeRede()
+    {
+#if PUN_2_OR_NEWER
+        int proximo = 1;
+        foreach (Photon.Pun.PhotonView pv in Object.FindObjectsByType<Photon.Pun.PhotonView>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID))
+        {
+            SerializedObject so = new SerializedObject(pv);
+            SerializedProperty id = so.FindProperty("sceneViewId") ?? so.FindProperty("viewIdField");
+            if (id == null)
+            {
+                Debug.LogWarning("[Setup] Nao achei o campo do ID de cena no PhotonView desta versao do PUN.");
+                return;
+            }
+
+            id.intValue = proximo++;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        Debug.Log("[Setup] " + (proximo - 1) + " objetos de rede numerados.");
+#endif
     }
 
     // ----------------- Fundo -----------------
