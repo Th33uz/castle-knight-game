@@ -22,6 +22,17 @@ public static class UiKit
     public const string BarraMeio = Pasta + "/barra_meio.png";
     public const string BarraDir = Pasta + "/barra_dir.png";
 
+    // Placa escura (fundo do HUD e das vagas do online) e a faixa vermelha dos
+    // titulos de tela, em tres pedacos: as pontas dobradas e o meio, que estica.
+    public const string Placa = Pasta + "/placa.png";
+    public const string FaixaEsq = Pasta + "/faixa_esq.png";
+    public const string FaixaMeio = Pasta + "/faixa_meio.png";
+    public const string FaixaDir = Pasta + "/faixa_dir.png";
+
+    // Input Prompts: controle com ondas (online) e controle cortado (sem conexao).
+    public const string IconeOnline = Pasta + "/icone_online.png";
+    public const string IconeOffline = Pasta + "/icone_offline.png";
+
     // Teclado
     public const string TeclaEspaco = PastaTeclas + "/tecla_space.png";
     public const string TeclaE = PastaTeclas + "/tecla_e.png";
@@ -53,6 +64,7 @@ public static class UiKit
         DefinirBorda(Botao, 8f);
         DefinirBorda(Moldura, 12f);
         DefinirBorda(BarraMeio, 6f);
+        DefinirBorda(Placa, 6f);
     }
 
     private static void DefinirBorda(string caminho, float px)

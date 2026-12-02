@@ -15,6 +15,47 @@ public class AudioManager : MonoBehaviour
     private AudioSource fonteMusica;
     private AudioSource fonteEfeitos;
 
+    private const string ChaveDaMusica = "musicaLigada";
+
+    /// <summary>
+    /// Musica ligada? Fica salvo (PlayerPrefs; no navegador, no armazenamento
+    /// do site), entao vale tambem na proxima vez que o jogo abrir. Os efeitos
+    /// sonoros nao mudam: so a trilha de fundo.
+    /// </summary>
+    public static bool MusicaLigada
+    {
+        get => PlayerPrefs.GetInt(ChaveDaMusica, 1) == 1;
+        private set
+        {
+            PlayerPrefs.SetInt(ChaveDaMusica, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    /// <summary>Avisa os botoes "MUSICA: SIM/NAO" para trocarem o rotulo.</summary>
+    public static event System.Action OnMusicaMudou;
+
+    /// <summary>Liga/desliga a musica. Chamado pelos botoes do menu e da pausa e pela tecla M.</summary>
+    public static void AlternarMusica()
+    {
+        MusicaLigada = !MusicaLigada;
+
+        if (Instance != null)
+            Instance.AplicarMusica();
+
+        OnMusicaMudou?.Invoke();
+    }
+
+    // Mute em vez de Stop: a musica continua andando por baixo, entao religar
+    // nao a faz recomecar do inicio.
+    private void AplicarMusica() => fonteMusica.mute = !MusicaLigada;
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.M))
+            AlternarMusica();
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -29,6 +70,7 @@ public class AudioManager : MonoBehaviour
         fonteMusica.loop = true;
         fonteMusica.playOnAwake = false;
         fonteMusica.volume = volumeMusica;
+        AplicarMusica();
 
         fonteEfeitos = gameObject.AddComponent<AudioSource>();
         fonteEfeitos.playOnAwake = false;

@@ -41,7 +41,7 @@ public class PauseMenu : MonoBehaviour
     public void Pausar()
     {
         Pausado = true;
-        Time.timeScale = 0f;
+        Time.timeScale = RedeOnline.Ativa ? 1f : 0f;   // online nao da para congelar o parceiro
 
         if (painelPausa != null)
             painelPausa.SetActive(true);

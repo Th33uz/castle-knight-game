@@ -64,17 +64,18 @@ public class ShopUI : MonoBehaviour
             Instance = null;
     }
 
-    public static void Abrir()
+    /// <param name="quem">O jogador que entrou na loja (dois jogadores: a fruta cura ELE). Vazio = o primeiro da cena.</param>
+    public static void Abrir(PlayerController2D quem = null)
     {
         if (Instance == null || Aberta || Time.frameCount == Instance.frameQueFechou)
             return;
 
-        Instance.AbrirInterno();
+        Instance.AbrirInterno(quem);
     }
 
-    private void AbrirInterno()
+    private void AbrirInterno(PlayerController2D quem)
     {
-        GameObject jogador = GameObject.FindGameObjectWithTag("Player");
+        GameObject jogador = quem != null ? quem.gameObject : GameObject.FindGameObjectWithTag("Player");
         if (jogador != null)
         {
             vidaDoJogador = jogador.GetComponent<PlayerHealth>();
@@ -84,7 +85,7 @@ public class ShopUI : MonoBehaviour
 
         raiz.SetActive(true);
         frameQueAbriu = Time.frameCount;
-        Time.timeScale = 0f;
+        Time.timeScale = RedeOnline.Ativa ? 1f : 0f;   // online o mundo nao para para o parceiro
         AudioManager.Sfx(RetroSfx.Checkpoint, 0.5f);
         Atualizar();
         SelecionarPrimeiroBotao();
