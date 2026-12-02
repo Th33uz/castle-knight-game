@@ -27,9 +27,23 @@ public class Checkpoint : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D outro)
     {
-        if (ativado || !outro.CompareTag("Player"))
+        if (ativado || !outro.CompareTag("Player") || !RedeOnline.EhDono(outro))
             return;
 
+        RedeOnline.AvisarOutros("CheckpointRPC", transform.position);
+        Ativar();
+    }
+
+    /// <summary>Online: o parceiro passou pelo checkpoint desta posicao. Vale para os dois.</summary>
+    public static void AtivarRemoto(Vector3 posicao)
+    {
+        foreach (Checkpoint c in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
+            if (!c.ativado && (c.transform.position - posicao).sqrMagnitude < 0.01f)
+                c.Ativar();
+    }
+
+    private void Ativar()
+    {
         ativado = true;
 
         Vector3 posicaoDeNascimento = transform.position + Vector3.up * deslocamentoVertical;

@@ -15,19 +15,33 @@ public class LevelEnd : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D outro)
     {
-        if (concluida || !outro.CompareTag("Player"))
+        if (concluida || !outro.CompareTag("Player") || !RedeOnline.EhDono(outro))
             return;
 
+        RedeOnline.AvisarOutros("FimDeFaseRPC");
+        Concluir(outro.gameObject);
+    }
+
+    /// <summary>Online: o parceiro chegou ao trofeu. A fase acaba para os dois (quem troca de cena e o dono da sala).</summary>
+    public static void ConcluirRemoto()
+    {
+        foreach (LevelEnd fim in FindObjectsByType<LevelEnd>(FindObjectsSortMode.None))
+            if (!fim.concluida)
+                fim.Concluir(RedeOnline.JogadorLocal);
+    }
+
+    private void Concluir(GameObject jogador)
+    {
         concluida = true;
 
         // Tira o controle para o jogador nao andar durante a transicao.
-        PlayerController2D controlador = outro.GetComponent<PlayerController2D>();
+        PlayerController2D controlador = jogador != null ? jogador.GetComponent<PlayerController2D>() : null;
         if (controlador != null)
             controlador.DefinirControle(false);
 
         // A fase acabou: nada mais pode machucar (inimigo encostando, espinho,
         // bola de fogo no ar). Sem isso da para morrer no instante da vitoria.
-        PlayerHealth vida = outro.GetComponent<PlayerHealth>();
+        PlayerHealth vida = jogador != null ? jogador.GetComponent<PlayerHealth>() : null;
         if (vida != null)
             vida.TornarImune();
 

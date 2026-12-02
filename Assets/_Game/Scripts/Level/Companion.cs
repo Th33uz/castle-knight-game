@@ -132,7 +132,8 @@ public class Companion : MonoBehaviour
 
     private void EncontrarJogador()
     {
-        GameObject go = GameObject.FindGameObjectWithTag("Player");
+        // Online o gato e de cada tela: segue o heroi local, nunca o fantasma do parceiro.
+        GameObject go = RedeOnline.Ativa ? RedeOnline.JogadorLocal : GameObject.FindGameObjectWithTag("Player");
         if (go == null)
             return;
 

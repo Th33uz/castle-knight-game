@@ -35,6 +35,10 @@ public class Projetil : MonoBehaviour
     {
         if (outro.CompareTag("Player"))
         {
+            // Online: o fantasma do parceiro nao bloqueia o tiro nem toma dano aqui.
+            if (!RedeOnline.EhDono(outro))
+                return;
+
             PlayerHealth vida = outro.GetComponent<PlayerHealth>();
             if (vida != null)
                 vida.TomarDano(dano, transform.position);

@@ -219,6 +219,96 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public bool ComecarComCoracoesNoMaximo { get; set; }
 
+    /// <summary>
+    /// 1 ou 2. Com 2, o LevelManager faz nascer um segundo heroi (azulado), o
+    /// jogador 1 fica no teclado e o 2 no controle, e a camera enquadra os dois.
+    /// Tentativas, diamantes e coracoes extras sao compartilhados.
+    /// </summary>
+    public int Jogadores
+    {
+        get => RedeOnline.Ativa ? 2 : jogadores;   // online e sempre uma dupla
+        set => jogadores = value;
+    }
+
+    private int jogadores = 1;
+
+    /// <summary>Botao COMECAR da tela ONLINE (so o dono da sala): partida nova direto na Fase 1, para os dois.</summary>
+    public void ComecarOnline()
+    {
+        ReiniciarPartida();
+        CarregarCena(PrimeiraFaseDeVerdade, limparCheckpoint: true);
+    }
+
+    /// <summary>
+    /// Morte no modo de dois jogadores. Custa uma tentativa, como sempre; mas se
+    /// o parceiro esta vivo, quem morreu reaparece do lado dele em 2 s, em vez
+    /// de a fase inteira recomecar. So com os dois caidos a fase reinicia.
+    /// </summary>
+    public void PerderVidaCoop(PlayerHealth quemMorreu)
+    {
+        // Online as tentativas nao acabam: cada um tem o seu contador e eles
+        // nunca bateriam; morrer so custa esperar o parceiro.
+        if (!RedeOnline.Ativa)
+        {
+            Vidas--;
+            OnEstadoMudou?.Invoke();
+        }
+
+        if (Vidas <= 0)
+        {
+            ScreenFader.Escurecer(0.6f);
+            Invoke(nameof(GameOver), atrasoParaReiniciar);
+            return;
+        }
+
+        PlayerHealth parceiro = ParceiroVivo(quemMorreu);
+        if (parceiro != null)
+        {
+            StartCoroutine(ReviverPerto(quemMorreu, parceiro));
+            return;
+        }
+
+        ScreenFader.Escurecer(0.6f);
+        Invoke(nameof(ReiniciarFase), atrasoParaReiniciar);
+    }
+
+    private static PlayerHealth ParceiroVivo(PlayerHealth quem)
+    {
+        // Online: o fantasma do parceiro tem a vida espelhada pela rede.
+        if (RedeOnline.Ativa)
+        {
+            Transform parceiro = RedeOnline.ParceiroVivo();
+            return parceiro != null ? parceiro.GetComponent<PlayerHealth>() : null;
+        }
+
+        foreach (GameObject go in GameObject.FindGameObjectsWithTag("Player"))
+        {
+            PlayerHealth vida = go.GetComponent<PlayerHealth>();
+            if (vida != null && vida != quem && !vida.Morto)
+                return vida;
+        }
+
+        return null;
+    }
+
+    private System.Collections.IEnumerator ReviverPerto(PlayerHealth quem, PlayerHealth parceiro)
+    {
+        yield return new WaitForSeconds(2f);
+
+        if (quem == null)
+            yield break;
+
+        // O parceiro pode ter morrido nesse meio tempo: ai nao ha onde reaparecer.
+        PlayerHealth alvo = parceiro != null && !parceiro.Morto ? parceiro : ParceiroVivo(quem);
+        if (alvo == null)
+        {
+            ReiniciarFase();
+            yield break;
+        }
+
+        quem.Reviver(alvo.transform.position + Vector3.up * 1.5f);
+    }
+
     /// <summary>Comeca um jogo novo direto numa fase (menu de selecao de fases).</summary>
     public void IrParaFase(string cena)
     {
@@ -258,6 +348,15 @@ public class GameManager : MonoBehaviour
             LimparCheckpoint();
 
         Time.timeScale = 1f; // garante que o jogo nao fique pausado apos o menu de pausa
+
+        // Online so o dono da sala troca de cena; o Photon leva o parceiro junto
+        // (AutomaticallySyncScene). O outro lado ignora o pedido.
+        if (RedeOnline.Ativa)
+        {
+            RedeOnline.CarregarCena(nome);
+            return;
+        }
+
         SceneManager.LoadScene(nome);
     }
 

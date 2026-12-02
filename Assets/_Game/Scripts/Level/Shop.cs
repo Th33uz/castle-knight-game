@@ -16,6 +16,7 @@ public class Shop : MonoBehaviour
     [SerializeField] private bool vendedorOlhaParaDireita = true;
 
     private Transform jogador;
+    private PlayerController2D controladorDoJogador;   // quem entrou na area: e ele que abre e compra
     private Vector3 posicaoBaseDoAviso;
 
     private void Awake()
@@ -33,15 +34,17 @@ public class Shop : MonoBehaviour
             return;
 
         jogador = outro.transform;
+        controladorDoJogador = outro.GetComponent<PlayerController2D>();
         if (aviso != null) aviso.enabled = true;
     }
 
     private void OnTriggerExit2D(Collider2D outro)
     {
-        if (!outro.CompareTag("Player"))
+        if (!outro.CompareTag("Player") || outro.transform != jogador)
             return;
 
         jogador = null;
+        controladorDoJogador = null;
         if (aviso != null) aviso.enabled = false;
     }
 
@@ -67,10 +70,11 @@ public class Shop : MonoBehaviour
                 aviso.sprite = certo;
         }
 
-        if (!ShopUI.Aberta && ApertouInteragir())
-            ShopUI.Abrir();
+        int numero = controladorDoJogador != null ? controladorDoJogador.NumeroDoJogador : 1;
+        if (!ShopUI.Aberta && GameInput.InteragiuAgoraDe(numero))
+            ShopUI.Abrir(controladorDoJogador);
     }
 
-    /// <summary>E / Enter no teclado, Y no controle.</summary>
-    public static bool ApertouInteragir() => GameInput.InteragiuAgora;
+    /// <summary>E no teclado, Y no controle, de qualquer jogador (fecha a loja).</summary>
+    public static bool ApertouInteragir() => GameInput.InteragiuAgoraQualquer;
 }

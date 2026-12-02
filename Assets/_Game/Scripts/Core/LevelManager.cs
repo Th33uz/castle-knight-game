@@ -31,7 +31,48 @@ public class LevelManager : MonoBehaviour
 
         // Nasce no checkpoint salvo; se nao houver, no ponto de nascimento da fase.
         Vector3 padrao = pontoDeNascimento != null ? pontoDeNascimento.position : jogador.position;
-        jogador.position = GameManager.Instance.PontoDeNascimento(padrao);
+        Vector3 nascimento = GameManager.Instance.PontoDeNascimento(padrao);
+
+        // Online: o heroi da cena e so um molde. Cada maquina cria o seu pela
+        // rede (o prefab vem de Resources/Prefabs) e o do parceiro aparece
+        // sozinho, azulado, como fantasma controlado por ele.
+        if (RedeOnline.Ativa)
+        {
+            Destroy(jogador.gameObject);
+            GameObject meu = RedeOnline.Instanciar("Jogador", nascimento);
+            jogador = meu != null ? meu.transform : null;
+            return;
+        }
+
+        jogador.position = nascimento;
+
+        PlayerController2D primeiro = jogador.GetComponent<PlayerController2D>();
+        if (primeiro != null)
+            primeiro.DefinirJogador(1);
+
+        if (GameManager.Instance.Jogadores >= 2)
+            CriarSegundoJogador();
+    }
+
+    /// <summary>
+    /// Modo de dois jogadores: o segundo heroi e uma copia do primeiro, tingida
+    /// de azul, que le o controle. Os dois ganham o limite de tela, para nenhum
+    /// sumir pela borda enquanto a camera enquadra o meio dos dois.
+    /// </summary>
+    private void CriarSegundoJogador()
+    {
+        GameObject segundo = Instantiate(jogador.gameObject, jogador.position + new Vector3(-1.2f, 0f, 0f), Quaternion.identity);
+        segundo.name = "Jogador2";
+
+        PlayerController2D controlador = segundo.GetComponent<PlayerController2D>();
+        if (controlador != null)
+            controlador.DefinirJogador(2);
+
+        foreach (SpriteRenderer sr in segundo.GetComponentsInChildren<SpriteRenderer>())
+            sr.color = new Color(0.62f, 0.84f, 1f);
+
+        jogador.gameObject.AddComponent<LimiteDaCamera>();
+        segundo.AddComponent<LimiteDaCamera>();
     }
 
     /// <summary>

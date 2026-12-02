@@ -31,7 +31,8 @@ public class Collectible : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D outro)
     {
         // A trava evita contar duas vezes se o jogador tiver mais de um colisor.
-        if (jaPego || !outro.CompareTag("Player"))
+        // Online, o fantasma do parceiro nao pega nada aqui: quem pegou avisa por RPC.
+        if (jaPego || !outro.CompareTag("Player") || !RedeOnline.EhDono(outro))
             return;
 
         if (tipo == TipoDeItem.Cura)
@@ -53,6 +54,12 @@ public class Collectible : MonoBehaviour
             AudioManager.Sfx(somAoPegar != null ? somAoPegar : RetroSfx.Moeda);
         }
 
+        RedeOnline.AvisarOutros("ItemColetadoRPC", transform.position);
+        Sumir();
+    }
+
+    private void Sumir()
+    {
         jaPego = true;
 
         if (GameManager.Instance != null)
@@ -62,5 +69,25 @@ public class Collectible : MonoBehaviour
             Instantiate(efeitoVisual, transform.position, Quaternion.identity);
 
         Destroy(gameObject);
+    }
+
+    /// <summary>
+    /// Online: o parceiro pegou o item que esta nesta posicao. Some aqui tambem;
+    /// diamantes contam para os dois (a dupla divide o mesmo saldo), a fruta
+    /// curou so quem pegou.
+    /// </summary>
+    public static void ColetarRemoto(Vector3 posicao)
+    {
+        foreach (Collectible item in FindObjectsByType<Collectible>(FindObjectsSortMode.None))
+        {
+            if (item.jaPego || (item.transform.position - posicao).sqrMagnitude > 0.01f)
+                continue;
+
+            if (item.tipo == TipoDeItem.Moeda && GameManager.Instance != null)
+                GameManager.Instance.AdicionarMoeda(item.valor);
+
+            item.Sumir();
+            return;
+        }
     }
 }

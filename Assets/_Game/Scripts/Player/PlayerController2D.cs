@@ -13,6 +13,13 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerController2D : MonoBehaviour
 {
+    [Header("Jogador")]
+    [Tooltip("1 ou 2. No modo de dois jogadores, o 1 le o teclado e o 2 le o controle.")]
+    [SerializeField] private int numeroDoJogador = 1;
+
+    public int NumeroDoJogador => numeroDoJogador;
+    public void DefinirJogador(int numero) => numeroDoJogador = numero;
+
     [Header("Movimento")]
     [Tooltip("Unidades por segundo. Como um tile mede uma unidade, 8 equivale a 8 tiles por segundo.")]
     [SerializeField] private float velocidade = 8f;
@@ -89,19 +96,19 @@ public class PlayerController2D : MonoBehaviour
             return;
         }
 
-        entradaHorizontal = GameInput.Horizontal;
+        entradaHorizontal = GameInput.HorizontalDe(numeroDoJogador);
 
         // Durante o golpe no chao o jogador fica plantado (ainda pode pular).
         if (Time.time < movimentoTravadoAte)
             entradaHorizontal = 0f;
 
-        if (GameInput.PulouAgora)
+        if (GameInput.PulouAgoraDe(numeroDoJogador))
             contadorBuffer = jumpBuffer;
         else
             contadorBuffer -= Time.deltaTime;
 
         // Soltar o botao no meio do pulo faz o salto ser mais curto.
-        if (GameInput.SoltouPulo)
+        if (GameInput.SoltouPuloDe(numeroDoJogador))
             soltouBotaoPulo = true;
 
         Virar();

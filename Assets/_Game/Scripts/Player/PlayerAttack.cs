@@ -40,11 +40,11 @@ public class PlayerAttack : MonoBehaviour
         if (!controlador.ControleAtivo || Time.time < proximoGolpe)
             return;
 
-        if (ApertouAtaque())
+        if (GameInput.AtacouAgoraDe(controlador.NumeroDoJogador))
             Atacar();
     }
 
-    /// <summary>L / J no teclado, X ou Y no controle, ou o botao esquerdo do mouse.</summary>
+    /// <summary>L / J no teclado, X ou Y no controle, ou o botao esquerdo do mouse (qualquer jogador; o tutorial usa).</summary>
     public static bool ApertouAtaque() => GameInput.AtacouAgora;
 
     private void Atacar()

@@ -8,7 +8,9 @@ using UnityEngine;
 /// </summary>
 public static class PrefabBuilder
 {
-    private const string PastaPrefabs = "Assets/_Game/Prefabs";
+    // Dentro de Resources: no modo online o Photon cria o heroi, os tiros e os
+    // sapos pelo nome do prefab (PhotonNetwork.Instantiate("Prefabs/Jogador")).
+    private const string PastaPrefabs = "Assets/_Game/Resources/Prefabs";
     private const string Art = "Assets/_Game/Art";
 
     public static void GerarTodos()
@@ -40,8 +42,54 @@ public static class PrefabBuilder
 
     private static void GarantirPasta()
     {
-        if (!AssetDatabase.IsValidFolder(PastaPrefabs))
-            AssetDatabase.CreateFolder("Assets/_Game", "Prefabs");
+        GameSetupWizard.CriarPasta(PastaPrefabs);
+    }
+
+    // ----------------- Rede (Photon PUN 2) -----------------
+    // So existe com o PUN 2 importado (ele define PUN_2_OR_NEWER). Sem ele, os
+    // prefabs saem iguais aos de sempre e o jogo e so local.
+
+    /// <summary>
+    /// Da rede a um objeto do mundo: PhotonView observando um ObjetoOnline, que
+    /// manda posicao e lado pela rede e desliga <paramref name="soNoDono"/> em
+    /// quem nao e o dono (o dono da sala simula; o parceiro so ve).
+    /// </summary>
+    private static void AdicionarRede(GameObject go, params Behaviour[] soNoDono)
+    {
+#if PUN_2_OR_NEWER
+        Photon.Pun.PhotonView pv = go.AddComponent<Photon.Pun.PhotonView>();
+        ObjetoOnline objeto = go.AddComponent<ObjetoOnline>();
+        objeto.Configurar(true, new System.Collections.Generic.List<Behaviour>(soNoDono));
+
+        pv.Synchronization = Photon.Pun.ViewSynchronization.UnreliableOnChange;
+        pv.OwnershipTransfer = Photon.Pun.OwnershipOption.Fixed;
+        pv.ObservedComponents = new System.Collections.Generic.List<Component> { objeto };
+#endif
+    }
+
+    /// <summary>
+    /// O heroi online: PhotonView observando o JogadorOnline (posicao, lado e
+    /// vida) e um PhotonAnimatorView com os parametros do Animator, para o
+    /// parceiro aparecer correndo, pulando e atacando na tela do outro.
+    /// </summary>
+    private static void AdicionarRedeAoJogador(GameObject jogador)
+    {
+#if PUN_2_OR_NEWER
+        Photon.Pun.PhotonView pv = jogador.AddComponent<Photon.Pun.PhotonView>();
+        JogadorOnline online = jogador.AddComponent<JogadorOnline>();
+
+        Photon.Pun.PhotonAnimatorView anim = jogador.AddComponent<Photon.Pun.PhotonAnimatorView>();
+        anim.SetLayerSynchronized(0, Photon.Pun.PhotonAnimatorView.SynchronizeType.Discrete);
+        anim.SetParameterSynchronized("NoChao", Photon.Pun.PhotonAnimatorView.ParameterType.Bool, Photon.Pun.PhotonAnimatorView.SynchronizeType.Discrete);
+        anim.SetParameterSynchronized("Velocidade", Photon.Pun.PhotonAnimatorView.ParameterType.Float, Photon.Pun.PhotonAnimatorView.SynchronizeType.Discrete);
+        anim.SetParameterSynchronized("VelocidadeY", Photon.Pun.PhotonAnimatorView.ParameterType.Float, Photon.Pun.PhotonAnimatorView.SynchronizeType.Discrete);
+        foreach (string gatilho in new[] { "Pular", "PuloDuplo", "Atacar", "AtaqueAereo", "Dano", "Morrer" })
+            anim.SetParameterSynchronized(gatilho, Photon.Pun.PhotonAnimatorView.ParameterType.Trigger, Photon.Pun.PhotonAnimatorView.SynchronizeType.Discrete);
+
+        pv.Synchronization = Photon.Pun.ViewSynchronization.UnreliableOnChange;
+        pv.OwnershipTransfer = Photon.Pun.OwnershipOption.Fixed;
+        pv.ObservedComponents = new System.Collections.Generic.List<Component> { online, anim };
+#endif
     }
 
     // ----------------- Jogador -----------------
@@ -120,6 +168,7 @@ public static class PrefabBuilder
         soEspada.FindProperty("camadasAtingiveis").intValue = MascaraDe("Enemy", "Hazard");
         soEspada.ApplyModifiedProperties();
 
+        AdicionarRedeAoJogador(jogador);
         Salvar(jogador, "Jogador");
     }
 
@@ -240,6 +289,7 @@ public static class PrefabBuilder
         so.FindProperty("efeitoMorte").objectReferenceValue = fxMorte;
         so.ApplyModifiedProperties();
 
+        AdicionarRede(bruxa, boss);
         Salvar(bruxa, "Bruxa");
     }
 
@@ -279,6 +329,7 @@ public static class PrefabBuilder
         so.FindProperty("efeitoImpacto").objectReferenceValue = fxImpacto;
         so.ApplyModifiedProperties();
 
+        AdicionarRede(magia);   // o Projetil continua ligado no parceiro: e ele que machuca o heroi local
         return Salvar(magia, "MagiaDaBruxa");
     }
 
@@ -336,6 +387,7 @@ public static class PrefabBuilder
         so.FindProperty("efeitoMorte").objectReferenceValue = fxMorte;
         so.ApplyModifiedProperties();
 
+        AdicionarRede(chefe, boss);
         Salvar(chefe, nome);
     }
 
@@ -370,6 +422,7 @@ public static class PrefabBuilder
         so.FindProperty("efeitoImpacto").objectReferenceValue = fxImpacto;
         so.ApplyModifiedProperties();
 
+        AdicionarRede(bola);
         return Salvar(bola, "BolaDeFogo");
     }
 
@@ -515,6 +568,7 @@ public static class PrefabBuilder
         soDano.FindProperty("efeitoMorte").objectReferenceValue = fxMorte;
         soDano.ApplyModifiedProperties();
 
+        AdicionarRede(inimigo, patrulha);
         Salvar(inimigo, nome);
     }
 
@@ -562,6 +616,7 @@ public static class PrefabBuilder
             soD.FindProperty("imuneAEspada").boolValue = true; // e uma serra, nao um bicho
             soD.ApplyModifiedProperties();
 
+            AdicionarRede(serra, patrulha);
             Salvar(serra, "Serra");
         }
 
@@ -810,7 +865,8 @@ public static class PrefabBuilder
         rb.bodyType = RigidbodyType2D.Kinematic;
         rb.interpolation = RigidbodyInterpolation2D.Interpolate;
 
-        plataforma.AddComponent<MovingPlatform>();
+        MovingPlatform movimento = plataforma.AddComponent<MovingPlatform>();
+        AdicionarRede(plataforma, movimento);
         return plataforma;
     }
 

@@ -140,6 +140,83 @@ public static class GameInput
     public static bool ConfirmouAgora =>
         PulouAgora || InteragiuAgora || AtacouAgora || PausouAgora || Apertou("Submit");
 
+    // ----------------- Dois jogadores -----------------
+    // Com dois jogadores, o jogador 1 fica SO no teclado e o jogador 2 SO no
+    // controle, para um nao mexer o outro. Com um jogador, tudo vale junto,
+    // como sempre (as propriedades acima).
+
+    // Online cada maquina tem um heroi so: teclado e controle valem juntos, como sempre.
+    private static bool DoisJogadores => GameManager.Instance != null && GameManager.Instance.Jogadores >= 2 && !RedeOnline.Ativa;
+
+    /// <summary>-1, 0 ou 1 para o jogador pedido (1 = teclado, 2 = controle, no modo de dois).</summary>
+    public static float HorizontalDe(int jogador)
+    {
+        if (!DoisJogadores)
+            return Horizontal;
+
+        float valor = jogador == 1 ? HorizontalDoTeclado() : HorizontalDoControle();
+        return Mathf.Abs(valor) < 0.35f ? 0f : Mathf.Sign(valor);
+    }
+
+    private static float HorizontalDoTeclado()
+    {
+        float direita = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f;
+        float esquerda = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f;
+        return direita - esquerda;
+    }
+
+    private static float HorizontalDoControle()
+    {
+        // Analogico esquerdo ou direcional, o que estiver mais mexido.
+        float analogico = Eixo("JoyHorizontal");
+        float direcional = Eixo("JoyDpadHorizontal");
+        return Mathf.Abs(analogico) > Mathf.Abs(direcional) ? analogico : direcional;
+    }
+
+    public static bool PulouAgoraDe(int jogador)
+    {
+        if (!DoisJogadores) return PulouAgora;
+        return jogador == 1
+            ? Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow)
+            : Input.GetKeyDown(KeyCode.JoystickButton0);
+    }
+
+    public static bool SoltouPuloDe(int jogador)
+    {
+        if (!DoisJogadores) return SoltouPulo;
+        if (jogador == 1)
+            return (Input.GetKeyUp(KeyCode.Space) || Input.GetKeyUp(KeyCode.UpArrow))
+                && !Input.GetKey(KeyCode.Space) && !Input.GetKey(KeyCode.UpArrow);
+        return Input.GetKeyUp(KeyCode.JoystickButton0);
+    }
+
+    public static bool AtacouAgoraDe(int jogador)
+    {
+        if (!DoisJogadores) return AtacouAgora;
+        return jogador == 1
+            ? Input.GetKeyDown(KeyCode.L) || Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0)
+            : Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton2);
+    }
+
+    public static bool InteragiuAgoraDe(int jogador)
+    {
+        if (!DoisJogadores) return InteragiuAgora;
+        return jogador == 1 ? Input.GetKeyDown(KeyCode.E) : Input.GetKeyDown(KeyCode.JoystickButton3);
+    }
+
+    /// <summary>Qualquer um dos jogadores apertou interagir (fechar a loja, por exemplo).</summary>
+    public static bool InteragiuAgoraQualquer
+    {
+        get
+        {
+            int jogadores = GameManager.Instance != null ? GameManager.Instance.Jogadores : 1;
+            for (int j = 1; j <= jogadores; j++)
+                if (InteragiuAgoraDe(j))
+                    return true;
+            return false;
+        }
+    }
+
     // GetButtonDown lanca excecao se o eixo nao existir no Input Manager; como os
     // eixos sao criados junto com o projeto, um try/catch aqui evita que um
     // projeto mal configurado quebre o jogo inteiro.

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Photon.Pun;
 using UnityEngine;
 
 /// <summary>
@@ -114,12 +115,10 @@ public class Boss : MonoBehaviour
             return;
         }
 
+        // Com dois jogadores, persegue o que estiver mais perto (e vivo).
+        jogador = AlvoMaisProximo();
         if (jogador == null)
-        {
-            GameObject go = GameObject.FindGameObjectWithTag("Player");
-            if (go == null) return;
-            jogador = go.transform;
-        }
+            return;
 
         bool noChao = NoChao();
         DefinirBool("NoAr", !noChao);
@@ -249,7 +248,9 @@ public class Boss : MonoBehaviour
             return;
 
         Vector3 origem = transform.position + new Vector3(bocaDoTiro.x * direcao, bocaDoTiro.y, 0f);
-        GameObject tiro = Instantiate(projetil, origem, Quaternion.identity);
+        GameObject tiro = Criar(projetil, origem);
+        if (tiro == null)
+            return;
 
         Vector2 alvo = (Vector2)jogador.position + Vector2.up * 0.5f;
         Vector2 rumo = (alvo - (Vector2)origem).normalized;
@@ -276,7 +277,21 @@ public class Boss : MonoBehaviour
         DispararTrigger("Atacar");
 
         Vector3 pos = transform.position + new Vector3(pontoDaInvocacao.x * direcao, pontoDaInvocacao.y, 0f);
-        invocados.Add(Instantiate(invocacao, pos, Quaternion.identity));
+        GameObject novo = Criar(invocacao, pos);
+        if (novo != null)
+            invocados.Add(novo);
+    }
+
+    /// <summary>
+    /// Online, tiros e invocados nascem pela rede (o chefe so roda no dono da
+    /// sala, e o parceiro precisa ver a bola de fogo e o sapo). O prefab tem
+    /// de estar em Resources/Prefabs com o mesmo nome.
+    /// </summary>
+    private GameObject Criar(GameObject prefab, Vector3 posicao)
+    {
+        return RedeOnline.Ativa
+            ? RedeOnline.Instanciar(prefab.name, posicao)
+            : Instantiate(prefab, posicao, Quaternion.identity);
     }
 
     /// <summary>Some com os invocados que sobraram: a luta acabou com o chefe.</summary>
@@ -290,7 +305,7 @@ public class Boss : MonoBehaviour
             if (efeitoMorte != null)
                 Instantiate(efeitoMorte, invocado.transform.position, Quaternion.identity);
 
-            Destroy(invocado);
+            RedeOnline.Destruir(invocado);
         }
 
         invocados.Clear();
@@ -303,7 +318,8 @@ public class Boss : MonoBehaviour
 
     private void TratarContato(Collider2D outro)
     {
-        if (morto || !outro.CompareTag("Player"))
+        // Online cada maquina trata so o proprio heroi (o fantasma do parceiro nao conta).
+        if (morto || !outro.CompareTag("Player") || !RedeOnline.EhDono(outro))
             return;
 
         PlayerHealth vida = outro.GetComponent<PlayerHealth>();
@@ -333,9 +349,18 @@ public class Boss : MonoBehaviour
         if (morto || invencivel || !ativo)
             return false;
 
+        // Online, quem nao e o dono da sala so pede: o chefe de verdade esta
+        // na maquina dele, que desconta a vida e devolve o resultado por RPC.
+        if (RedeOnline.Ativa && !RedeOnline.EhDono(gameObject))
+        {
+            RedeOnline.Rpc(gameObject, nameof(GolpeRPC), RedeOnline.Alvo.Mestre, quantidade, origem);
+            return true;
+        }
+
         VidaAtual = Mathf.Max(0, VidaAtual - quantidade);
         OnVidaMudou?.Invoke(VidaAtual, vidaMaxima);
         AudioManager.Sfx(RetroSfx.ChefeDano);
+        RedeOnline.Rpc(gameObject, nameof(VidaRPC), RedeOnline.Alvo.Outros, VidaAtual);
 
         if (VidaAtual <= 0)
         {
@@ -352,6 +377,37 @@ public class Boss : MonoBehaviour
 
         StartCoroutine(FicarInvencivel());
         return true;
+    }
+
+    /// <summary>Chega no dono da sala: o parceiro acertou o chefe.</summary>
+    [PunRPC]
+    public void GolpeRPC(int quantidade, Vector3 origem)
+    {
+        LevarGolpe(quantidade, origem);
+    }
+
+    /// <summary>
+    /// Chega em quem nao e o dono da sala: a vida nova do chefe. Atualiza a
+    /// barra, toca o dano e, se zerou, roda a morte (explosao e trofeu) aqui.
+    /// </summary>
+    [PunRPC]
+    public void VidaRPC(int vida)
+    {
+        if (morto)
+            return;
+
+        VidaAtual = vida;
+        OnVidaMudou?.Invoke(VidaAtual, vidaMaxima);
+        AudioManager.Sfx(RetroSfx.ChefeDano);
+
+        if (VidaAtual <= 0)
+        {
+            Morrer();
+            return;
+        }
+
+        DispararTrigger("Dano");
+        StartCoroutine(FicarInvencivel());
     }
 
     private IEnumerator FicarInvencivel()
@@ -418,6 +474,37 @@ public class Boss : MonoBehaviour
     }
 
     // ----------------- Sensores -----------------
+
+    private float proximaBuscaDeAlvo;
+
+    /// <summary>O jogador vivo mais perto, reavaliado a cada 0,3 s. Null se nao ha nenhum na cena.</summary>
+    private Transform AlvoMaisProximo()
+    {
+        if (jogador != null && Time.time < proximaBuscaDeAlvo)
+            return jogador;
+
+        proximaBuscaDeAlvo = Time.time + 0.3f;
+        Transform melhor = null;
+        float menorDistancia = float.MaxValue;
+
+        // Online os dois herois tem a tag Player (o local e o fantasma do
+        // parceiro, que anda pela posicao recebida): a busca serve igual.
+        foreach (GameObject go in GameObject.FindGameObjectsWithTag("Player"))
+        {
+            PlayerHealth vida = go.GetComponent<PlayerHealth>();
+            if (vida != null && vida.Morto)
+                continue;
+
+            float distancia = Mathf.Abs(go.transform.position.x - transform.position.x);
+            if (distancia < menorDistancia)
+            {
+                menorDistancia = distancia;
+                melhor = go.transform;
+            }
+        }
+
+        return melhor != null ? melhor : jogador;
+    }
 
     private bool NoChao()
     {

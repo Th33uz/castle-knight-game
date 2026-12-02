@@ -29,8 +29,13 @@ public class PlayerHealth : MonoBehaviour
     private bool morto;
     private bool imune;
 
+    // Coracoes extras da loja ficam separados da base: o segundo jogador e um
+    // clone do primeiro, e somar direto em vidaMaxima dobrava os extras nele.
+    private int extrasAplicados;
+
     public int VidaAtual { get; private set; }
-    public int VidaMaxima => vidaMaxima;
+    public int VidaMaxima => vidaMaxima + extrasAplicados;
+    public bool Morto => morto;
 
     /// <summary>Disparado quando a vida muda, para a HUD redesenhar os coracoes.</summary>
     public event System.Action OnVidaMudou;
@@ -48,22 +53,66 @@ public class PlayerHealth : MonoBehaviour
     private void Start()
     {
         // Coracoes comprados na loja valem para o resto da partida.
-        int extras = GameManager.Garantir().CoracoesExtras;
-        if (extras > 0)
-        {
-            vidaMaxima += extras;
-            VidaAtual = vidaMaxima;
-        }
-
+        extrasAplicados = GameManager.Garantir().CoracoesExtras;
+        VidaAtual = VidaMaxima;
         OnVidaMudou?.Invoke();
     }
 
     /// <summary>Aumenta a vida maxima e ja preenche o coracao novo (compra na loja).</summary>
     public void AumentarVidaMaxima(int quantidade)
     {
-        vidaMaxima += quantidade;
-        VidaAtual = Mathf.Min(vidaMaxima, VidaAtual + quantidade);
+        extrasAplicados += quantidade;
+        VidaAtual = Mathf.Min(VidaMaxima, VidaAtual + quantidade);
         OnVidaMudou?.Invoke();
+    }
+
+    /// <summary>
+    /// Volta a vida depois de morrer no modo de dois jogadores: reaparece onde
+    /// mandarem (do lado do parceiro), com a vida cheia e um instante invencivel.
+    /// </summary>
+    public void Reviver(Vector3 posicao)
+    {
+        morto = false;
+        imune = false;
+        transform.position = posicao;
+        VidaAtual = VidaMaxima;
+        OnVidaMudou?.Invoke();
+
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.bodyType = RigidbodyType2D.Dynamic;
+            rb.linearVelocity = Vector2.zero;
+        }
+
+        foreach (Collider2D col in GetComponentsInChildren<Collider2D>())
+            col.enabled = true;
+
+        if (animator != null)
+        {
+            animator.Rebind();
+            animator.Update(0f);
+        }
+
+        if (controlador != null)
+            controlador.DefinirControle(true);
+
+        StartCoroutine(FicarInvencivel());
+    }
+
+    /// <summary>
+    /// Modo online: este corpo e o fantasma do parceiro e a vida dele chega pela
+    /// rede. So copia os numeros (para a HUD e para saber se ele esta vivo).
+    /// </summary>
+    public void EspelharVida(int atual, int maxima, bool estaMorto)
+    {
+        bool mudou = atual != VidaAtual || maxima != VidaMaxima || estaMorto != morto;
+        extrasAplicados = Mathf.Max(0, maxima - vidaMaxima);
+        VidaAtual = atual;
+        morto = estaMorto;
+
+        if (mudou)
+            OnVidaMudou?.Invoke();
     }
 
     /// <summary>
@@ -124,7 +173,7 @@ public class PlayerHealth : MonoBehaviour
         if (morto)
             return;
 
-        VidaAtual = Mathf.Min(vidaMaxima, VidaAtual + quantidade);
+        VidaAtual = Mathf.Min(VidaMaxima, VidaAtual + quantidade);
         OnVidaMudou?.Invoke();
     }
 
@@ -151,6 +200,15 @@ public class PlayerHealth : MonoBehaviour
         // Desliga as colisoes para o corpo nao ficar preso ou tomando dano.
         foreach (Collider2D col in GetComponentsInChildren<Collider2D>())
             col.enabled = false;
+
+        // Dois jogadores: quem morreu reaparece do lado do parceiro (ou a fase
+        // reinicia se os dois cairam); o GameManager decide e escurece a tela so
+        // quando for reiniciar.
+        if (GameManager.Instance != null && GameManager.Instance.Jogadores >= 2)
+        {
+            GameManager.Instance.PerderVidaCoop(this);
+            return;
+        }
 
         // Deixa a animacao de morte tocar e depois escurece a tela; o GameManager
         // reinicia a fase em 1,4 s, quando a cortina ja fechou.

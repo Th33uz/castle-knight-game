@@ -1,3 +1,4 @@
+using Photon.Pun;
 using UnityEngine;
 
 /// <summary>
@@ -58,7 +59,8 @@ public class EnemyDamage : MonoBehaviour
 
     private void TratarContato(Collider2D outro)
     {
-        if (morto || !outro.CompareTag("Player"))
+        // Online, o fantasma do parceiro nao conta: cada maquina trata so o proprio heroi.
+        if (morto || !outro.CompareTag("Player") || !RedeOnline.EhDono(outro))
             return;
 
         PlayerHealth vida = outro.GetComponent<PlayerHealth>();
@@ -94,6 +96,20 @@ public class EnemyDamage : MonoBehaviour
 
     private void Morrer()
     {
+        if (morto)
+            return;
+
+        // Online: quem matou avisa o parceiro, que repete a morte na copia dele.
+        RedeOnline.Rpc(gameObject, nameof(MorrerRPC), RedeOnline.Alvo.Outros);
+        MorrerRPC();
+    }
+
+    [PunRPC]
+    public void MorrerRPC()
+    {
+        if (morto)
+            return;
+
         morto = true;
         AudioManager.Sfx(RetroSfx.Pisao);
         OnInimigoMorto?.Invoke();

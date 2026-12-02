@@ -13,9 +13,35 @@ public class BossArena : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D outro)
     {
-        if (disparado || !outro.CompareTag("Player"))
+        if (disparado || !outro.CompareTag("Player") || !RedeOnline.EhDono(outro))
             return;
 
+        RedeOnline.AvisarOutros("ArenaRPC", outro.transform.position);
+        Disparar();
+    }
+
+    /// <summary>
+    /// Online: o parceiro entrou na arena. Ela fecha aqui tambem e, se o heroi
+    /// local ainda estava do lado de fora, ele e puxado para dentro, do lado de
+    /// quem entrou - senao ficaria trancado fora da luta.
+    /// </summary>
+    public static void AtivarRemoto(Vector3 posicaoDeQuemEntrou)
+    {
+        foreach (BossArena arena in FindObjectsByType<BossArena>(FindObjectsSortMode.None))
+        {
+            if (arena.disparado)
+                continue;
+
+            GameObject local = RedeOnline.JogadorLocal;
+            if (local != null && local.transform.position.x < arena.transform.position.x)
+                local.transform.position = posicaoDeQuemEntrou + Vector3.up * 0.5f;
+
+            arena.Disparar();
+        }
+    }
+
+    private void Disparar()
+    {
         disparado = true;
 
         if (parede != null)

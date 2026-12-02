@@ -23,6 +23,13 @@ public class CameraFollow : MonoBehaviour
     private Vector3 velocidadeAtual;
     private Camera cam;
 
+    // Todos os jogadores da cena (um ou dois). Com dois, a camera mira o meio
+    // deles; quem morreu sai da conta ate reaparecer. O segundo heroi nasce no
+    // Start do LevelManager, entao a lista e refeita de tempos em tempos.
+    private readonly System.Collections.Generic.List<Transform> alvos = new System.Collections.Generic.List<Transform>();
+    private float proximaBusca;
+    private Vector3 ultimoCentro;
+
     private void Awake()
     {
         cam = GetComponent<Camera>();
@@ -30,22 +37,20 @@ public class CameraFollow : MonoBehaviour
 
     private void Start()
     {
-        if (alvo == null)
-        {
-            GameObject jogador = GameObject.FindGameObjectWithTag("Player");
-            if (jogador != null)
-                alvo = jogador.transform;
-        }
+        BuscarJogadores();
 
         // Comeca ja enquadrada, sem aquele deslize inicial.
-        if (alvo != null)
+        if (TemAlvo)
             transform.position = PosicaoDesejada();
     }
 
     // LateUpdate roda depois de todo movimento do frame, evitando tremedeira.
     private void LateUpdate()
     {
-        if (alvo == null)
+        if (Time.time >= proximaBusca)
+            BuscarJogadores();
+
+        if (!TemAlvo)
             return;
 
         transform.position = Vector3.SmoothDamp(
@@ -55,10 +60,60 @@ public class CameraFollow : MonoBehaviour
             tempoDeSuavizacao);
     }
 
+    private bool TemAlvo => alvo != null || alvos.Count > 0;
+
+    private void BuscarJogadores()
+    {
+        proximaBusca = Time.time + 0.5f;
+        alvos.Clear();
+
+        // Online cada tela segue so o proprio heroi: o parceiro pode estar longe.
+        if (RedeOnline.Ativa)
+        {
+            if (RedeOnline.JogadorLocal != null)
+                alvos.Add(RedeOnline.JogadorLocal.transform);
+            return;
+        }
+
+        foreach (GameObject go in GameObject.FindGameObjectsWithTag("Player"))
+            alvos.Add(go.transform);
+
+        if (alvo != null && !alvos.Contains(alvo))
+            alvos.Add(alvo);
+    }
+
+    /// <summary>Centro dos jogadores vivos; com todos mortos, fica onde estava.</summary>
+    private Vector3 CentroDosAlvos()
+    {
+        Vector3 soma = Vector3.zero;
+        int vivos = 0;
+
+        foreach (Transform t in alvos)
+        {
+            if (t == null)
+                continue;
+
+            PlayerHealth vida = t.GetComponent<PlayerHealth>();
+            if (vida != null && vida.Morto)
+                continue;
+
+            soma += t.position;
+            vivos++;
+        }
+
+        if (vivos > 0)
+            ultimoCentro = soma / vivos;
+        else if (alvo != null && alvos.Count == 0)
+            ultimoCentro = alvo.position;
+
+        return ultimoCentro;
+    }
+
     private Vector3 PosicaoDesejada()
     {
-        float x = alvo.position.x + deslocamento.x;
-        float y = alvo.position.y + deslocamento.y;
+        Vector3 centro = CentroDosAlvos();
+        float x = centro.x + deslocamento.x;
+        float y = centro.y + deslocamento.y;
 
         if (usarLimites)
         {
