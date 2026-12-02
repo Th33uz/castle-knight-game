@@ -431,9 +431,10 @@ public static class LevelDesigns
         // acima do desenho; o SceneBuilder afunda a camada de decoracao do
         // inverno em 0,4 para as raizes entrarem na neve. Nenhuma sobre vao nem
         // encostando em bloco ou laje (37 pendia sobre o vao 40-43, 76 estava
-        // inteira no vao 76-79, 101/133/170 entravam em blocos).
+        // inteira no vao 76-79, 101/133/170 entravam em blocos; a copa das de 112
+        // e 150 entrava nas lajes de 114 e 152, por isso foram para 98 e 156).
         n.Carimbar(0, 4, 4).Carimbar(1, 10, 4).Carimbar(0, 26, 4).Carimbar(1, 61, 4).Carimbar(0, 80, 4)
-         .Carimbar(0, 112, 4).Carimbar(1, 110, 4).Carimbar(0, 134, 4).Carimbar(0, 150, 4).Carimbar(1, 154, 4)
+         .Carimbar(0, 98, 4).Carimbar(1, 110, 4).Carimbar(0, 134, 4).Carimbar(1, 154, 4).Carimbar(0, 156, 4)
          .Carimbar(0, 164, 4).Carimbar(1, 195, 4).Carimbar(0, 206, 4).Carimbar(0, 224, 4);
 
         return n;
