@@ -1,30 +1,93 @@
 # Castle Knight — jogo 2D de plataforma
 
-Projeto Unity 6.3 (6000.3.21f1), 2D URP. Menu + cutscene + tutorial + 4 fases
-(floresta, caverna, inverno, castelo).
+Uma bruxa transformou uma moça num gato preto, e um cavaleiro decide desfazer o feitiço.
+Plataforma 2D em pixel art feito em **Unity 6.3** (6000.3.21f1, 2D URP): cutscene,
+tutorial guiado e 4 fases (floresta, caverna, inverno e o castelo da bruxa), cada uma
+terminando num chefe. Tem loja, checkpoints, gata companheira, 2 jogadores no mesmo PC
+e modo **online** (Photon PUN 2).
 
-## Rodar
+**Jogar no navegador:** _(link do itch.io — preencher depois do upload)_
 
-1. Abrir a pasta no Unity Hub.
-2. Abrir `Assets/_Game/Scenes/MainMenu` e apertar Play.
+## Screenshots
+
+Capturas do build para navegador (WebGL), tiradas jogando.
+
+| | |
+|---|---|
+| ![Menu principal](docs/screenshots/01_menu.png) | ![Escolha do modo de jogo](docs/screenshots/02_modo.png) |
+| Menu principal | JOGAR: 1 jogador, 2 jogadores ou online |
+| ![Fase 1 - Floresta](docs/screenshots/03_fase1.png) | ![Fase 2 - Caverna](docs/screenshots/04_fase2_caverna.png) |
+| Fase 1 — Floresta (HUD: corações, diamantes e tentativas) | Fase 2 — Caverna |
+| ![Fase 3 - Inverno](docs/screenshots/05_fase3_inverno.png) | ![Fase 4 - Castelo da Bruxa](docs/screenshots/06_fase4_castelo.png) |
+| Fase 3 — Inverno | Fase 4 — O Castelo da Bruxa |
+| ![Sala online com os dois jogadores](docs/screenshots/07_online_sala.png) | ![Dupla online na Fase 1](docs/screenshots/08_online_fase1.png) |
+| Online: os dois na sala, pronto para começar | Online: a dupla na Fase 1 (parceiro azulado, vida dele à direita) |
+| ![Seleção de fases](docs/screenshots/09_fases.png) | ![Controles](docs/screenshots/10_controles.png) |
+| Seleção de fases | Controles (teclado e controle) |
+
+## Como clonar, abrir e rodar
+
+**Pré-requisitos:** [Git](https://git-scm.com/), [Unity Hub](https://unity.com/download) e
+o Unity **6000.3.21f1** (no Hub: *Installs → Install Editor → Archive*). Para gerar o
+build do navegador, instale junto o módulo **WebGL Build Support**.
+
+```bash
+git clone https://github.com/Th33uz/castle-knight-game.git
+```
+
+1. No Unity Hub: **Add → Add project from disk** e escolha a pasta `castle-knight-game`.
+   A primeira abertura importa todos os assets e demora alguns minutos.
+2. Abra `Assets/_Game/Scenes/MainMenu` e aperte **Play**.
 
 > No Editor, o Play roda **a cena que está aberta** — a ordem do Build Settings só
-> vale no `.exe`. Para ver o jogo do começo, abra sempre o `MainMenu`.
-
-Clicar em **JOGAR** toca a cutscene (`Assets/_Game/Video/cutscene.mp4`); `Espaço` pula.
-No fim dela aparece a pergunta **"Quer fazer o tutorial?"**: SIM leva ao Tutorial (que
-termina na Fase 1), NÃO vai direto para a Fase 1. Pelo menu **FASES** você entra direto
-na fase, sem cutscene.
-
-Fluxo: `JOGAR → cutscene → pergunta → Tutorial → Fase 1 → 2 → 3 → 4 → cutscene final →
-"Continua..." → (volta ao menu)`. A progressão anda por `ordemDasFases` (no `GameManager`);
-o tutorial é tratado à parte e leva à primeira fase da lista. A **cutscene final**
-(`Assets/_Game/Video/cutscene_final.mp4`, cena `CutsceneFinal`) toca ao derrotar a Bruxa
-na Fase 4; depois dela a tela "CONTINUA..." fica 4 s (ou até confirmar) e o jogo volta ao
-menu. As duas cutscenes usam o mesmo script (`Scripts/UI/CutsceneIntro.cs`): a tela do fim
-é um painel gerado pelo `UIBuilder` (`CriarEscolhaDeTutorial` / `CriarTelaContinua`).
+> vale no build. Para ver o jogo do começo, abra sempre o `MainMenu`.
 
 Se algum texto aparecer invisível: `Window → TextMeshPro → Import TMP Essential Resources`.
+
+## Como compilar
+
+**Windows (.exe):** `File → Build Profiles → Windows → Build`. As 8 cenas já estão no
+Build Settings, na ordem certa.
+
+**Navegador (WebGL):** menu **Jogo → Build para navegador (WebGL)**. O build sai em
+`Builds/WebGL/` e o zip pronto para o itch.io em `Builds/itch/castle-knight-webgl.zip`
+(com o `index.html` na raiz). Pela linha de comando, com o Unity fechado:
+
+```bash
+"C:\Program Files\Unity\Hub\Editor\6000.3.21f1\Editor\Unity.exe" -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod GameSetupWizard.BuildWebGLBatch -logFile build_webgl.log
+```
+
+O build usa Gzip com *decompression fallback*: roda em qualquer hospedagem estática
+sem configurar cabeçalhos no servidor. Para testar no próprio PC, sirva a pasta por
+HTTP (abrir o `index.html` direto do disco não funciona):
+
+```bash
+npx http-server Builds/WebGL -p 8080
+```
+
+No navegador, o som só começa depois do primeiro clique na página (regra dos navegadores).
+
+## Como jogar
+
+O menu principal tem **JOGAR**, **FASES**, **CONTROLES**, **CRÉDITOS** e **SAIR** (este
+some no navegador), mais o botão **MÚSICA** no canto. **JOGAR** pergunta *"Como você quer
+jogar?"* com três cartões: **1 JOGADOR**, **2 JOGADORES** (mesmo PC: um no teclado, outro no
+controle) e **ONLINE** (cada um no seu computador).
+
+Nos dois primeiros, a partida começa pela cutscene (`Assets/StreamingAssets/Video/cutscene.mp4`);
+`Espaço` pula. No fim dela aparece a pergunta **"Quer fazer o tutorial?"**: SIM leva ao
+Tutorial (que termina na Fase 1), NÃO vai direto para a Fase 1. Pelo menu **FASES** você entra
+direto na fase, sem cutscene; ali também dá para escolher 1 ou 2 jogadores e entrar com
+todos os corações.
+
+Fluxo: `JOGAR → modo → cutscene → pergunta → Tutorial → Fase 1 → 2 → 3 → 4 → cutscene final →
+"Continua..." → (volta ao menu)`. A progressão anda por `ordemDasFases` (no `GameManager`);
+o tutorial é tratado à parte e leva à primeira fase da lista. A **cutscene final**
+(`Assets/StreamingAssets/Video/cutscene_final.mp4`, cena `CutsceneFinal`) toca ao derrotar a Bruxa
+na Fase 4; depois dela a tela "CONTINUA..." fica 4 s (ou até confirmar) e o jogo volta ao
+menu. As duas cutscenes usam o mesmo script (`Scripts/UI/CutsceneIntro.cs`): a tela do fim
+é um painel gerado pelo `UIBuilder` (`CriarEscolhaDeTutorial` / `CriarTelaContinua`). Os
+vídeos ficam em `StreamingAssets` e tocam por URL porque o WebGL não aceita `VideoClip`.
 
 ## Controles
 
@@ -35,10 +98,47 @@ Se algum texto aparecer invisível: `Window → TextMeshPro → Import TMP Essen
 | Espada | `L` (ou `J` / clique) | `B` |
 | Falar com a loja | `E` | `Y` |
 | Pausar | `Esc` | `Start` |
+| Música liga/desliga | `M` (ou o botão MÚSICA no menu e na pausa) | botão MÚSICA |
 
 Menus são navegáveis pelo controle (direcional + `A` para confirmar). O mapeamento
 está no Input Manager e é lido por `Scripts/Core/GameInput.cs` — mudar uma tecla
 é mexer em um lugar só.
+
+**Dois jogadores (local).** Cartão **2 JOGADORES** do JOGAR, ou o botão **JOGADORES: 1 / 2**
+da tela FASES. Com dois, o jogador 1 fica só no teclado e o jogador 2 só no
+controle, e um segundo cavaleiro (azulado, `Jogador2`) nasce ao lado do primeiro. A câmera
+enquadra o meio dos dois e ninguém sai da tela pelos lados (`LimiteDaCamera`). Tentativas,
+diamantes e corações extras são compartilhados; os corações do jogador 2 aparecem no canto
+direito da HUD. Quem morre reaparece ao lado do parceiro em 2 s (custa 1 tentativa); só
+com os dois mortos a fase reinicia do checkpoint. Os chefes perseguem o jogador vivo mais
+próximo; a loja cura quem a abriu.
+
+**Online (Photon PUN 2).** O cartão **ONLINE** do JOGAR entra numa sala de dois pelo Photon
+Cloud (conecta, acha uma sala livre ou cria uma: não há código para digitar). A tela mostra as
+duas vagas (você e o parceiro), o estado da conexão e o que fazer em seguida (`TelaOnline`).
+Com os dois na sala, o dono aperta **COMEÇAR** e a dupla joga da Fase 1 em diante, cada um no
+seu PC. Cada máquina
+controla o próprio cavaleiro e manda posição, lado, animação e vida pela rede; o do parceiro
+aparece azulado. O dono da sala é quem simula inimigos, chefes, plataformas e tiros (os
+outros só repetem a posição recebida); item pego, checkpoint, arena do chefe, golpe no chefe,
+inimigo morto e fim de fase viajam por RPC. Quem morre reaparece ao lado do parceiro em 2 s
+(online não gasta tentativa); com os dois mortos a fase reinicia do checkpoint. A loja e a
+pausa não congelam o jogo online. A câmera e o gato seguem o herói local.
+
+O pacote **PUN 2 - FREE** já vem no repositório (`Assets/Photon`), com o App ID configurado
+em `Assets/Photon/PhotonUnityNetworking/Resources/PhotonServerSettings.asset`. Ele define o
+símbolo `PUN_2_OR_NEWER`, que ativa o código em `Scripts/Online/` (`RedeOnline`,
+`JogadorOnline`, `ObjetoOnline`) e a parte de rede dos geradores (PhotonView nos prefabs,
+numeração dos objetos de cena). Sem o pacote tudo compila igual e o botão ONLINE some do
+menu. Os prefabs ficam em `Resources/Prefabs` porque o Photon cria herói, tiros e sapos pelo
+nome. A região é fixa em `sa` (São Paulo), para os dois jogadores caírem sempre no mesmo
+servidor; o plano grátis do Photon aceita 20 conexões ao mesmo tempo.
+
+O online funciona também no navegador (o Photon usa WebSocket seguro no WebGL). Durante o
+online o jogo não pausa ao perder o foco nem com a aba escondida (`SegundoPlano.cs` +
+`Assets/Plugins/WebGL/SegundoPlano.jslib`): parado, ele deixaria de responder ao Photon e a
+sala cairia em 10 s. Se a conexão cair na tela online, o jogo reconecta sozinho (até 3
+vezes); se cair no meio de uma fase, volta ao menu com o aviso.
 
 O **Tutorial** é guiado: um balão acima do personagem mostra a instrução da vez (andar, pegar
 diamante, pular, pulo duplo, atacar…) e avança quando você faz a ação; depois vêm dicas por
@@ -87,7 +187,7 @@ Preços e itens ficam em `Scripts/UI/ShopUI.cs` (`Itens`).
 
 ## O jogo é gerado por código
 
-Tudo que está em `Scenes/`, `Prefabs/`, `Animations/` e `Tiles/` é **gerado** a partir dos
+Tudo que está em `Scenes/`, `Resources/Prefabs/`, `Animations/` e `Tiles/` é **gerado** a partir dos
 sprites e das definições em `Scripts/Editor/`. Não edite essas pastas na mão — mude a
 definição e regere:
 
@@ -129,16 +229,21 @@ Assets/_Game/
 │   ├── Winter/          inverno: tileset, fundo, raposa, yeti, coruja
 │   ├── PixelAdventure/  armadilhas (serra, fogo, espinhos, trampolim), checkpoint, troféu
 │   └── UI/Hearts/       corações da HUD
-├── Audio/Music/         menu, floresta, caverna, inverno (.ogg)
-├── Fonts/               Press Start 2P (TTF + TMP font asset gerado)
-├── Animations/  Prefabs/  Scenes/  Tiles/     ← gerados
+├── Audio/Music/         menu, floresta, caverna, inverno, castelo (.mp3)
+├── Fonts/               Kenney Blocks (títulos e HUD) e Kenney Mini Square (texto), TTF + TMP gerado
+├── Animations/  Resources/Prefabs/  Scenes/  Tiles/     ← gerados
 └── Scripts/
     ├── Core/      GameManager, LevelManager, CameraFollow, ParallaxLayer, AudioManager, RetroSfx
     ├── Player/    PlayerController2D, PlayerHealth
     ├── Enemies/   EnemyPatrol (chão ou voador), EnemyDamage (dano + pisão)
     ├── Level/     Collectible, Checkpoint, LevelEnd, Hazard, KillZone, MovingPlatform, Trampoline
     ├── UI/        HUDController, MainMenuController, PauseMenu
+    ├── Online/    RedeOnline, JogadorOnline, ObjetoOnline, SegundoPlano (Photon PUN 2)
     └── Editor/    geradores (não entram no jogo)
+
+Assets/StreamingAssets/Video/   cutscenes (.mp4), tocadas por URL
+Assets/Plugins/WebGL/           SegundoPlano.jslib (mantém o online vivo com a aba escondida)
+Assets/Photon/                  Photon PUN 2 - FREE
 ```
 
 `Assets/Scenes/SampleScene.unity` **não deve ser apagada**: é a base das cenas geradas,
@@ -167,6 +272,8 @@ porque traz a `Global Light 2D`. Sem ela, todo sprite fica preto no URP 2D.
 | Hearts and health bar | VampireGirl | CC0 |
 | Black Cat Sprites — versão completa (gato companheiro) | carysaurus | comprada; crédito obrigatório, sem redistribuir |
 | Música "platformer_level03" | Pascal Belisle | crédito requerido |
+| UI Pack - Pixel Adventure, Input Prompts, Kenney Fonts (botões, faixas, placas, ícones de tecla, fontes Kenney Blocks e Mini Square) | Kenney | CC0 |
 | Press Start 2P | CodeMan38 | OFL |
+| Photon PUN 2 - FREE (rede do modo online) | Exit Games | licença do Photon / Asset Store |
 
 A tela de Créditos do menu lista tudo isso.
