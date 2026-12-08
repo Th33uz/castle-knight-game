@@ -272,6 +272,7 @@ porque traz a `Global Light 2D`. Sem ela, todo sprite fica preto no URP 2D.
 | Hearts and health bar | VampireGirl | CC0 |
 | Black Cat Sprites — versão completa (gato companheiro) | carysaurus | comprada; crédito obrigatório, sem redistribuir |
 | Música "platformer_level03" | Pascal Belisle | crédito requerido |
+| Arte (fundo) e música do menu | feitas pelo grupo com IA generativa | — |
 | UI Pack - Pixel Adventure, Input Prompts, Kenney Fonts (botões, faixas, placas, ícones de tecla, fontes Kenney Blocks e Mini Square) | Kenney | CC0 |
 | Press Start 2P | CodeMan38 | OFL |
 | Photon PUN 2 - FREE (rede do modo online) | Exit Games | licença do Photon / Asset Store |
