@@ -6,7 +6,7 @@ tutorial guiado e 4 fases (floresta, caverna, inverno e o castelo da bruxa), cad
 terminando num chefe. Tem loja, checkpoints, gata companheira, 2 jogadores no mesmo PC
 e modo **online** (Photon PUN 2).
 
-**Jogar no navegador:** _(link do itch.io — preencher depois do upload)_
+**Jogar no navegador:** [th33uzz.itch.io/castle-knight](https://th33uzz.itch.io/castle-knight) (grátis, sem instalar; o online também funciona por lá)
 
 ## Screenshots
 
